@@ -5,6 +5,10 @@ description: Match a retail receipt photo, scan, or PDF to a YNAB transaction an
 
 # Retail Receipt Reconciliation
 
+Follow the bundled [activity logging instructions](../../scripts/activity-log.md)
+from the start of the run. Log each workflow step as it completes, including
+read the receipt, find the match, categorize and split, preview, write, and verify.
+
 ## Read the receipt and match YNAB
 
 1. Default to the exact plan name **Joint Budget - Current**. Use an explicit

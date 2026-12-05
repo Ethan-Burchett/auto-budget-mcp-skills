@@ -5,6 +5,10 @@ description: Reconcile Amazon purchases against YNAB transactions and propose ca
 
 # Amazon Budget Reconciliation
 
+Follow the bundled [activity logging instructions](../../scripts/activity-log.md)
+from the start of the run. Log each workflow step as it completes, including
+find transactions, fetch Amazon orders, match purchases, preview, write, and verify.
+
 ## Workflow
 
 1. Use the official YNAB MCP server. Inspect its available tool schemas before
