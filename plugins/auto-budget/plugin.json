@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "auto-budget",
+  "name": "ynab-tools",
   "version": "0.2.2",
   "description": "Match receipts and Amazon orders to YNAB and review proposed budget changes.",
   "interface": {
-    "displayName": "Auto Budget",
+    "displayName": "YNAB Tools",
     "shortDescription": "Review receipts, Amazon orders, and uncategorized YNAB transactions."
   },
   "extensions": {

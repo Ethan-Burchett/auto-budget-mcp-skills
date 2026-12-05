@@ -1,4 +1,4 @@
-# Auto Budget for Codex
+# YNAB Tools for Codex
 
 Use a receipt photo or PDF to match a charge in **Joint Budget - Current**.
 Codex proposes categories, item notes, and any roommate share, then asks you to
@@ -11,15 +11,15 @@ purchases and helps review recent uncategorized transactions.
    you can open **Joint Budget - Current**. If it isn't there, have the plan
    owner share it with you through [YNAB Together][together].
 2. For Amazon Orders, install [uv][uv].
-3. Auto Budget includes the [official hosted YNAB MCP server](https://api.ynab.com/#mcp).
+3. YNAB Tools includes the [official hosted YNAB MCP server](https://api.ynab.com/#mcp).
    After installation, authorize the plugin’s YNAB connection through OAuth
    with the account that owns or shares the selected plan. Grant write access
    to save approved previews.
 4. **Install the plugin.** Open this repository folder as a project in
    Codex desktop. Restart the app if needed. In **Plugins**, choose the
-   **Household Tools** source, then install **Auto Budget**. Start a new
+   **Household Tools** source, then install **YNAB Tools**. Start a new
    Codex chat in the project.
-5. **Check access.** In that chat, ask: “Using Auto Budget, check whether
+5. **Check access.** In that chat, ask: “Using YNAB Tools, check whether
    my YNAB connection can see Joint Budget - Current. List only the matching
    plan name.” Opening the plan in YNAB checks sharing. Seeing it here checks
    the API access your connection has.
@@ -29,13 +29,15 @@ purchases and helps review recent uncategorized transactions.
 
    ```sh
    codex plugin marketplace add .
-   codex plugin add auto-budget@household-tools
+   codex plugin add ynab-tools@household-tools
    ```
 
    When installing from GitHub, use
    `Ethan-Burchett/auto-budget-mcp-skills` in place of `.` once your computer
    has access to the repo. See the
    [Codex marketplace documentation][marketplace] for details.
+
+Use `ynab-tools:auto-budget` to run the plugin's uncategorized transaction review.
 
 ## Configure roommate rules
 

@@ -9,7 +9,7 @@ At the start of each run, read `version` from the bundled
 [plugin manifest](../../plugin.json). Before querying YNAB, show the following
 bold line once in chat, replacing `{version}` with the manifest value.
 
-**Auto Budget {version} · official YNAB · 4 transactions per batch,**
+**YNAB Tools {version} · official YNAB · 4 transactions per batch,**
 
 Follow the bundled [activity logging instructions](../../scripts/activity-log.md)
 from the start of the run. Log each workflow step as it completes, including
