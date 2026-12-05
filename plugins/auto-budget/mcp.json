@@ -2,14 +2,14 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "ynab": {
-      "type": "http",
+      "type": "streamable-http",
       "url": "https://api.ynab.com/mcp"
     },
     "amazon-orders": {
       "type": "stdio",
-      "command": "/bin/zsh",
+      "command": "zsh",
       "args": [
-        "${PLUGIN_ROOT}/scripts/run-connector.zsh",
+        "./scripts/run-connector.zsh",
         "amazon-orders"
       ]
     }
