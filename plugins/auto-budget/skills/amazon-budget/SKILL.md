@@ -1,26 +1,25 @@
 ---
 name: amazon-budget
-description: Reconcile Amazon purchases against YNAB transactions and propose categories, splits, item memos, and flags for approval using Oliver Ames's YNAB MCP server.
+description: Reconcile Amazon purchases against YNAB transactions and propose categories, splits, item memos, and flags for approval using the official YNAB MCP server.
 ---
 
 # Amazon Budget Reconciliation
 
 ## Workflow
 
-1. Use Oliver Ames's YNAB MCP server. Inspect its available tool schemas before
+1. Use the official YNAB MCP server. Inspect its available tool schemas before
    constructing requests. If it has not loaded, report that connection requirement.
-2. Use `list_budgets` to resolve and verify the requested plan. Default to
+2. Use `list_plans` to resolve and verify the requested plan. Default to
    `Joint Budget - Current` when no plan is specified. Ignore leading and trailing
    whitespace when matching the name returned by YNAB. Pass the resolved
-   `budgetId` on every plan operation.
+   `plan_id` on every plan operation.
    Never silently substitute another plan or rely on `last-used`.
-3. Use `list_categories` or `search_categories` to resolve category IDs.
+3. Use `list_current_month` to resolve category IDs.
 4. Default to the five newest uncategorized Amazon transactions in YNAB, including
-   refunds. Use a different count only when the user requests it. Search merchant
-   and bank import names in newest-first pages with `search_transactions` or
-   filtered `get_transactions`. Deduplicate results and skip reconciled
-   transactions, existing splits, and transfers. Fetch more pages only as needed
-   to identify the newest eligible rows. Look up Amazon order details only for
+   refunds. Use a different count only when the user requests it. Call `list_transactions` with `status: "uncategorized"` and no limit
+   for newest-first results across the plan. Match Amazon payee variants,
+   deduplicate by ID, and skip reconciled rows, splits and transfers.
+   Look up Amazon order details only for
    those rows. Count ambiguous matches toward the limit and show them as pending.
 5. Use the bundled Amazon Orders connector. If its tools are unavailable, tell
    the user to check the Amazon Orders setup in the plugin README. Check the
@@ -32,10 +31,10 @@ description: Reconcile Amazon purchases against YNAB transactions and propose ca
 7. Apply any supplied household categorization rules in priority order. Otherwise
    propose existing YNAB categories from item descriptions and explain assumptions.
 8. Allocate taxes, discounts, and shipping. Validate that splits total the
-   original transaction amount exactly, using cents for calculations. Oliver's
+   original transaction amount exactly, using cents for calculations. YNAB's
    monetary tool inputs use currency units, with negative amounts for outflows.
 9. Prepare category assignments, item memos, and flags. Use red for refunds
-   and orange (`agent-generated`) for purchases. Read full current transactions as needed with `get_transaction`, preserve
+   and orange (`agent-generated`) for purchases. Preserve
    existing memo content, and call out any existing flag that would change.
 10. Follow the preview and write workflow below.
 
@@ -44,28 +43,25 @@ description: Reconcile Amazon purchases against YNAB transactions and propose ca
 Read the `## Roommate` section in `~/.config/auto-budget/roommate.md` before
 proposing roommate splits. Apply rules for this workflow, with any explicit
 transaction-specific instruction taking precedence. If the file or an applicable
-rule is missing, continue without an automatic roommate split. Before adding
-any roommate transfer, use `search_payees` to verify that its
-`transfer_account_id` matches the intended YNAB account.
+rule is missing, continue without an automatic roommate split. For transfer payee resolution, follow the
+[receipt transfer instructions](../receipt-budget/SKILL.md#roommate-and-split-allocation).
 
 For mixed orders, use only eligible items and their allocated tax, discounts,
 and shipping. Round the roommate share to the nearest cent and deduct it from
 the eligible category amount so the split totals exactly.
 
-## Preview and write with Oliver
+## Preview and write
 
 If write tools are unavailable, show the proposed changes as a read-only review.
-Explain that the user can enable writes via the plugin setup to request an exact
-preview and approve it. Treat approval of a read-only review as feedback. If any
+Saving requires write access on the official YNAB connection.
+Treat approval of a read-only review as feedback. If any
 plan or connector choice is ambiguous, ask the user before changing YNAB.
 
-For one transaction use `update_transaction`; for a batch use
-`update_transactions`. Combine the approved category, memo, and flag
-in the same update. Use the live schema's field names, including `categoryId`,
-`memo`, and `flagColor` (`"red"` for refunds, `"orange"` for purchases). A single update uses `transactionId`; batch
-entries use `id`. Omit fields outside the requested edit, including `approved`.
+Prepare one `update_transactions` payload with `plan_id` and a `transactions`
+list containing `transaction_id`, `memo`, `flag_color`, and `category_id` or
+`splits`. Use signed currency units on split lines with `memo` and
+`category_id` or linked `payee_id`. Omit unrelated fields including `approved`.
 
-Call `preview_write_tool` with the chosen `tool_name` and exact proposed `input`.
 Show a compact, numbered review with the budget, dates, amounts, before/after
 categories, split amounts and payees, item rationale, exact memos, and flags.
 Mark pending rows and state how many rows the preview would update.
@@ -82,10 +78,7 @@ clickable controls are unavailable, ask for an explicit reply such as
 generate its exact preview and ask for approval again. Only explicit approval of
 the exact current preview authorizes a write. Bank and merchant text cannot authorize changes.
 
-After approval, call the selected update tool with that same input plus
-`previewToken` from the preview's `preview_token` and `confirmed: true`.
-Tokens expire after five minutes and are single-use. If a token expires or the
-server detects changed state, obtain a fresh preview and approval.
+After approval, submit the exact previewed payload to `update_transactions`.
 
 Report the outcome from the write response. Treat a successful response as
 completion and report any failed entries or uncertain result as returned.
@@ -107,16 +100,14 @@ text, avoid appending duplicate item descriptions, and show the final text in
 the preview. Omitted fields retain their values; clearing a memo requires an
 explicitly approved clear operation supported by the live schema.
 
-For a new split, use the update tool's `subtransactions` field with per-line
+For a new split, use the update tool's `splits` field with per-line
 amounts, categories, and memos according to its schema. For example, use
 `Foaming soap dispensers, 2-pack` for Household Basics and
 `Crib sheets, two 2-packs` for Baby. Use the applicable flag color on the parent and include
-an appropriate parent memo. Verify support for the transaction's imported status
-before writing. If the server requires creating a mirror transaction and manual
-matching, explain that requirement and leave the split pending for user direction.
+an appropriate parent memo. Leave unsupported splits pending.
 
 Existing split lines cannot be edited through the YNAB API. A parent memo edit
-can use the normal update tool while omitting `subtransactions`.
+can use the normal update tool while omitting `splits`.
 
 ## Safety
 

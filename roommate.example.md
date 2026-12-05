@@ -36,8 +36,8 @@ get the category amount.
 
 Apply an explicit transaction-specific split before these defaults. Automatic
 splits apply to purchases or the listed utility payments. Exclude refunds.
-Keep the transaction in the original paying account. Use `search_payees` to
-find the linked transfer payee and verify that its `transfer_account_id` matches
-the configured roommate account. Use that payee ID on the roommate split line.
+Keep the transaction in the original paying account. Follow the active skill's
+instructions to resolve the linked transfer payee for the configured roommate
+account. Use that payee ID on the roommate split line.
 The plain `Transfer Sawyer` payee is unlinked. If the destination cannot be
 verified, ask the user to clarify before preparing an exact write preview.
