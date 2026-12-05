@@ -14,9 +14,15 @@ duration was not measured. Keep approval wait separate from active work and
 record it when the user replies. Use an empty tools list for a step without
 tools. Exclude calls made solely to measure time or write the log.
 
-Before asking for approval or ending a turn, pass the newly completed rows
-once as a JSON array on stdin to the bundled writer. Resolve its path from
-this file. For example, replace the sample path and values below:
+After each workflow step finishes, invoke the bundled writer with the completed
+row as a JSON array on stdin. Record the preview before presenting it. When
+the user replies, record the approval wait under the same run ID. Record
+the write and verification separately as soon as each result is known.
+
+Before asking for approval or ending a turn, check that every completed step
+has been submitted to the writer. Submit any rows that have not been sent yet.
+Resolve the writer's path from this file and replace the sample path and
+values below:
 
 ```sh
 python3 "/absolute/plugin/path/scripts/append-activity.py" <<'JSON'
