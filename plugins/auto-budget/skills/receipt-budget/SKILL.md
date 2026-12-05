@@ -6,8 +6,9 @@ description: Match a retail receipt photo, scan, or PDF to a YNAB transaction an
 # Retail Receipt Reconciliation
 
 Follow the bundled [activity logging instructions](../../scripts/activity-log.md)
-from the start of the run. Log each workflow step as it completes, including
-read the receipt, find the match, categorize and split, preview, write, and verify.
+from the start of the run. For receipts, record each step as it completes and
+batch the completed rows into one writer call before asking for approval or
+ending the turn.
 
 ## Read the receipt and match YNAB
 
@@ -20,35 +21,36 @@ read the receipt, find the match, categorize and split, preview, write, and veri
    Ignore surrounding whitespace in plan names returned by YNAB.
    Pass the explicit `plan_id` on every plan operation. If the official server
    is unavailable, report the connection issue.
-2. Read the supplied receipt for the merchant, date, item names, quantities,
-   net line amounts, discounts, taxes, total, payment amounts, and purchase or
-   refund direction. For an image-only PDF, render the receipt page and inspect
-   it directly. Use OCR if the rendered text is hard to read. If OCR stalls,
-   return to visual inspection. Verify the printed date, tender amount, and
-   card suffix when visible before searching YNAB. Distinguish the printed
-   payment from the filename, advertised savings, and rewards earned. Ask for
-   a clearer image or clarification when a field needed to match or split is
-   unreadable.
-3. Call `list_transactions` with `status: "uncategorized"` and `since_date`
-   and `until_date` five calendar days on either side of the receipt date.
-   Compare the returned amounts to the printed tender, including the purchase
-   or refund direction. Skip reconciled transactions, existing split parents
-   and lines, and linked transfers. Compare the normalized `payee_name`, date,
-   and `account_name` to the receipt. On a multi-tender receipt, use the amount
-   for the matching payment method. If `has_more` is true, query shorter date
-   windows to check for other matches.
-4. Proceed to a proposal for a unique exact match on payment amount, receipt
-   date, and normalized merchant with matching direction. Otherwise list
-   plausible matches with date, payee, account, amount, and what differs. Ask
-   the user to identify the transaction. A posting-date mismatch requires
-   confirmation for that receipt before preparing the exact write preview. If multiple tenders
-   or duplicate receipt images make attribution unclear, resolve that first.
-   Use the existing transaction. Never create a duplicate.
+2. Read a clear attached image directly in one pass. Capture the merchant,
+   printed date, tender amount and direction, visible card suffix, item
+   quantities and net amounts, and any taxes, fees or discounts. Use the printed
+   tender amount even when the filename shows another amount. Render an
+   image-only PDF once and inspect the rendered page. Try OCR if the needed text
+   is still unreadable. Group unresolved items or fields that affect the match
+   or split into one question. Skip web searches unless the user requests one.
+3. For a known account, start with one `list_transactions` call scoped to its
+   `account_id`, with both dates set to the receipt date and
+   `status: "uncategorized"`. Reuse the account ID if verified for this plan in
+   the current conversation. Use `list_accounts` when needed to resolve a named
+   account. Accept a unique eligible match from complete results on date,
+   normalized merchant, signed tender amount, and account. Skip reconciled rows,
+   split parents and lines, and linked transfers. Use the matching tender amount
+   for a multi-tender receipt.
+4. If the account is unknown or the exact match is missing or ambiguous, use
+   the existing five-day window on either side of the receipt date. Keep the
+   account filter when the account is known. Omit the limit and shorten the date
+   windows if results are incomplete. Apply the same exact-match criteria to the
+   complete results. If there is no unique match, show any plausible candidates
+   and how they differ, and ask the user to confirm the transaction. Resolve any
+   posting-date mismatch or uncertain tender or duplicate receipt attribution
+   before an exact preview. Update only an existing transaction.
 
 ## Categories
 
-Resolve active category IDs with `list_current_month`. Categorize each item so a
-mixed-store receipt can include clothing, household goods, and groceries.
+Reuse active category IDs already verified in the current conversation for this
+plan. Use `list_current_month` for missing IDs or when category details change.
+Batch independent lookups when possible. Categorize each item so a mixed-store
+receipt can include clothing, household goods, and groceries.
 
 ### Grocery items
 
@@ -99,22 +101,41 @@ proposing roommate splits. Apply rules for this workflow, with any explicit
 transaction-specific instruction taking precedence. If the file or an applicable
 rule is missing, continue without an automatic roommate split.
 
-Use the receipt's printed net line amounts where available. Apply discounts
-reflected in those amounts once. Use printed tax groups to constrain allocation.
-Allocate shared discounts, taxes, and fees across the items they cover in proportion to their
-eligible amounts, assigning residual cents deterministically in receipt order.
-For multiple tenders, use item allocations shown by the receipt or ask when
-items cannot be assigned confidently to the matched payment. Calculate each
-eligible group's roommate share to the nearest cent and subtract it from that
-group. If a group spans multiple categories, prorate its rounded share across
-those categories and subtract each allocation from its category. Use integer
-cents and verify that the split sums exactly to the posted payment. Send
-amounts to YNAB in currency units, with negative amounts for purchases and
-positive amounts for refunds.
+Use the printed net amounts and the receipt's tax groups. Apply discounts
+already reflected in net amounts only once. For multiple tenders, use the
+allocations shown by the receipt or ask when item attribution is unclear.
 
-Keep the transaction in the account that paid it. Confirm the configured
-destination account with `list_accounts` and resolve its exact linked transfer
-payee (such as `Transfer : Sawyer`) with `search_payees`. Use its `payee_id`
+Run [receipt-split.py](../../scripts/receipt-split.py) once with `python3` and
+send JSON on stdin. Amounts are integer cents. Use category IDs, zero-based item
+indexes in receipt order, and exact fractions from the applicable roommate
+rules. Omit empty adjustment and roommate lists if convenient.
+
+```json
+{
+  "posted_cents": -550,
+  "items": [{"category": "category-id", "cents": 500}],
+  "adjustments": [{"cents": 50, "items": [0]}],
+  "roommate_groups": [{"numerator": 1, "denominator": 3, "items": [0]}]
+}
+```
+
+`posted_cents` is signed like YNAB. Item cents are nonnegative magnitudes in
+the payment's direction. List remaining adjustments in application order with
+negative cents for discounts and positive cents for added tax and fees. Give
+each adjustment only the item indexes it covers. The helper prorates by amount
+and assigns residual cents in receipt order. Assign each item to at most one
+roommate group. The helper rounds each group's share to the nearest cent, with
+half cents rounded up, and returns signed
+`category_cents` and `roommate_cents` and checks their sum against the posted
+payment. Convert to currency units for YNAB. For receipts outside the helper's
+input shape, use the documented receipt allocations and check the exact sum in
+integer cents. Resolve unexplained differences before previewing.
+
+Keep the transaction in the account that paid it. For a roommate split, reuse
+the destination account and linked payee IDs verified for this plan and
+destination in the current conversation. Otherwise confirm the destination
+with `list_accounts` and resolve the exact linked transfer payee (such as
+`Transfer : Sawyer`) with `search_payees`. Use its `payee_id`
 on the roommate split line and omit the category for an on-budget transfer.
 When prior transfers are available, `list_transactions` filtered by payee can
 confirm the link through `transfer_account_name`. If the linked payee is
